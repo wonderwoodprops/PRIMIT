@@ -11,30 +11,52 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Install yt-dlp and ffmpeg
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          python -m pip install -U yt-dlp
+
+      - name: Install yt-dlp
+        run: |
+          python3 -m pip install -U yt-dlp
+          yt-dlp --version
+
+      - name: Create cookies file
+        run: |
+          printf "%s" "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
 
       - name: Download audio
         run: |
           mkdir -p audio
 
           yt-dlp \
-            -x \
+            --cookies cookies.txt \
+            --extract-audio \
             --audio-format mp3 \
             --audio-quality 0 \
+            --no-playlist \
             "https://www.youtube.com/watch?v=6nVOcOPo5cM" \
             -o "audio/%(title)s.%(ext)s"
 
-      - name: Commit files
+      - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add audio/
-          git commit -m "Add downloaded audio" || exit 0
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "Add downloaded audio"
           git push
