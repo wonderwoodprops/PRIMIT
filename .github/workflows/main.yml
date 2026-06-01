@@ -1,0 +1,40 @@
+name: Download YouTube Audio
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install yt-dlp and ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install -U yt-dlp
+
+      - name: Download audio
+        run: |
+          mkdir -p audio
+
+          yt-dlp \
+            -x \
+            --audio-format mp3 \
+            --audio-quality 0 \
+            "https://www.youtube.com/watch?v=6nVOcOPo5cM" \
+            -o "audio/%(title)s.%(ext)s"
+
+      - name: Commit files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add audio/
+          git commit -m "Add downloaded audio" || exit 0
+          git push
