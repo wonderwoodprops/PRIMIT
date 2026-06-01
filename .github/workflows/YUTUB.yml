@@ -1,0 +1,81 @@
+name:  YouTube Audio
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m pip install -U yt-dlp
+
+      - name: Create cookies file
+        run: |
+          printf "%s" "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
+
+      - name: Verify cookies
+        run: |
+          echo "Cookie file lines:"
+          wc -l cookies.txt
+          echo "Cookie file header:"
+          head -n 5 cookies.txt
+
+      - name: Show yt-dlp version
+        run: |
+          yt-dlp --version
+
+      - name: List available formats
+        run: |
+          yt-dlp \
+            --cookies cookies.txt \
+            --list-formats \
+            "https://www.youtube.com/watch?v=6nVOcOPo5cM"
+
+      - name: Download audio
+        run: |
+          mkdir -p audio
+
+          yt-dlp \
+            --cookies cookies.txt \
+            -f bestaudio/best \
+            --extract-audio \
+            --audio-format mp3 \
+            --audio-quality 0 \
+            --no-playlist \
+            "https://www.youtube.com/watch?v=6nVOcOPo5cM" \
+            -o "audio/%(title)s.%(ext)s"
+
+      - name: Show downloaded files
+        run: |
+          ls -lah audio/
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add audio/
+
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+
+          git commit -m "Add audio"
+          git push
